@@ -20,7 +20,7 @@ fi
 )
 make proto-check wire-check
 bash scripts/check_drift_negative.sh
-make http-contract load-contract replace-contract show-contract query-a-contract query-b-contract
+make http-contract load-contract replace-contract show-contract query-a-contract query-b-contract monitor-contract
 
 cd "$TAKLER_REPO"
 workflow_test=tests/unit/packaging/test_ci_workflow.py

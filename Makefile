@@ -80,6 +80,7 @@ wire-check:
 	cmp common/testdata/query_v1_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/query_v1_vectors.json"
 	cmp common/monitor_v1_schema.json "$${TAKLER_REPO:-../takler}/src/takler/protocol/monitor_v1_schema.json"
 	cmp common/testdata/monitor_v1_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/monitor_v1_vectors.json"
+	cmp common/testdata/monitor_view_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/monitor_view_vectors.json"
 	cmp common/testdata/legacy_capabilities.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/legacy_capabilities.json"
 
 .PHONY: show-contract
@@ -91,3 +92,8 @@ query-a-contract: all
 
 query-b-contract: all
 	bash scripts/query_b_contract.sh
+
+# Reproduce the seeded native, Python and Go installation comparisons.
+.PHONY: monitor-contract
+monitor-contract: wire-check
+	TAKLER_REPO="$${TAKLER_REPO:-../takler}" bash scripts/monitor_contract.sh
