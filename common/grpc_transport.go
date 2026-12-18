@@ -108,6 +108,8 @@ func (t *GrpcTransport) QueryDocument(ctx context.Context, kind string, raw []by
 	var response *pb.QueryDocumentPayload
 	var err error
 	switch kind {
+	case "monitor":
+		response, err = t.queryClient.Monitor(ctx, request, grpc.MaxCallRecvMsgSize(QueryMaxPageBytes+64))
 	case "capabilities_request":
 		response, err = t.queryClient.GetCapabilities(ctx, request)
 	case "page_request":

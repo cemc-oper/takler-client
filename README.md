@@ -107,6 +107,50 @@ server address.
 
 Run `takler_client <command> --help` for the full option list of a command.
 
+## Continuous public monitoring
+
+The [monitor example](examples/monitor/main.go) prints the installed tree and
+observation versions as they change. Press Ctrl+C to stop.
+
+```bash
+go run ./examples/monitor --scope /forecast --transport grpc
+go run ./examples/monitor --scope / --transport http
+```
+
+Call `client.OpenMonitor(ctx, common.MonitorOptions{})` and defer
+`reader.Close()`. The reader owns a separate connection. It selects all six
+public groups by default. Use `MonitorOptions.Selection` to restrict the
+scope, depth or field groups. The first group must be `summary`. A nil depth
+includes all descendants. A pointer to zero selects the root alone.
+
+- `WaitReady(ctx)` waits for a verified installation. `WaitNext(ctx, old)`
+  waits for a new installation. `WaitUntil(ctx, sessionID, position)` also
+  waits for server confirmation and checks the service instance.
+- `Snapshot()` returns the matching status and immutable view. Inspect
+  `Stale`, `Reason`, `Target`, `InstalledAt` and `CheckedAt` before using it.
+  Keep `OnUpdate` brief. It runs on the reader goroutine.
+- `Node(path)`, `Parameters(path)`, `Service()` and `Record()` return
+  detached data from that version. Numbers in records are `json.Number`.
+  `WriteTo(w)` emits public NDJSON in preorder. Protect any saved records.
+- `RequestRefresh()` coalesces checks. `Refresh(ctx)` waits for a check.
+  `Pause()` releases the lease and marks the view stale. A paused refresh
+  opens a one-shot reader. `Resume()` reacquires a baseline.
+- A transport interruption retries the same monitor operation. History
+  loss permits two consecutive rebuilds by default. A changed credential
+  or access denial withdraws the cached view. Drop all saved references and
+  derived data on denial, closure or a change of identity. Never operate on a
+  stale target. Only a missing endpoint followed by a valid v1 capabilities
+  reply sets `Legacy`. Choose a limited legacy read explicitly if desired.
+
+The existing commands, job reports, finite sync and snapshot APIs require
+no monitor session. Run `make monitor-contract` against the paired Python
+checkout to regenerate the seeded installation comparisons. The Linux
+[integration probe](internal/monitorprobe/main_linux.go) accepts `status`,
+`refresh`, `pause`, `resume`, `ping`, `arm`, `dump` and `close` lines on stdin.
+Keep its JSON output private. It uses CLOCK_MONOTONIC_RAW and writes records
+only in an explicit owner-only directory. Use `--capture 1,2,3` to retain
+selected installations, and reserve `--capture all` for small trees.
+
 ## Full snapshot API example and migration
 
 The compilable [snapshot example](examples/snapshot/main.go) uses

@@ -121,6 +121,7 @@ func (t *HttpTransport) QueryDocument(ctx context.Context, kind string, raw []by
 		return nil, NewExitError(ExitRequestError, "query transport is not open")
 	}
 	route := map[string]string{
+		"monitor":                      "monitor",
 		"capabilities_request":         "capabilities",
 		"page_request":                 "pages",
 		"detail_request":               "details",
