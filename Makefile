@@ -78,6 +78,9 @@ wire-check:
 	cmp common/testdata/http_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/http_vectors.json"
 	cmp common/query_v1_schema.json "$${TAKLER_REPO:-../takler}/src/takler/protocol/query_v1_schema.json"
 	cmp common/testdata/query_v1_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/query_v1_vectors.json"
+	cmp common/monitor_v1_schema.json "$${TAKLER_REPO:-../takler}/src/takler/protocol/monitor_v1_schema.json"
+	cmp common/testdata/monitor_v1_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/monitor_v1_vectors.json"
+	cmp common/testdata/legacy_capabilities.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/legacy_capabilities.json"
 
 .PHONY: show-contract
 show-contract: all

@@ -815,6 +815,7 @@ const (
 	TaklerQuery_ReadFullSnapshot_FullMethodName      = "/takler_protocol.TaklerQuery/ReadFullSnapshot"
 	TaklerQuery_ReadFullSnapshotChunk_FullMethodName = "/takler_protocol.TaklerQuery/ReadFullSnapshotChunk"
 	TaklerQuery_CancelFullSnapshot_FullMethodName    = "/takler_protocol.TaklerQuery/CancelFullSnapshot"
+	TaklerQuery_Monitor_FullMethodName               = "/takler_protocol.TaklerQuery/Monitor"
 )
 
 // TaklerQueryClient is the client API for TaklerQuery service.
@@ -829,6 +830,8 @@ type TaklerQueryClient interface {
 	ReadFullSnapshot(ctx context.Context, in *QueryDocumentPayload, opts ...grpc.CallOption) (*QueryDocumentPayload, error)
 	ReadFullSnapshotChunk(ctx context.Context, in *QueryDocumentPayload, opts ...grpc.CallOption) (*QueryDocumentPayload, error)
 	CancelFullSnapshot(ctx context.Context, in *QueryDocumentPayload, opts ...grpc.CallOption) (*QueryDocumentPayload, error)
+	// Independent, versioned monitor documents. Existing v1 responses stay unchanged.
+	Monitor(ctx context.Context, in *QueryDocumentPayload, opts ...grpc.CallOption) (*QueryDocumentPayload, error)
 }
 
 type taklerQueryClient struct {
@@ -919,6 +922,16 @@ func (c *taklerQueryClient) CancelFullSnapshot(ctx context.Context, in *QueryDoc
 	return out, nil
 }
 
+func (c *taklerQueryClient) Monitor(ctx context.Context, in *QueryDocumentPayload, opts ...grpc.CallOption) (*QueryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(QueryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerQuery_Monitor_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TaklerQueryServer is the server API for TaklerQuery service.
 // All implementations must embed UnimplementedTaklerQueryServer
 // for forward compatibility.
@@ -931,6 +944,8 @@ type TaklerQueryServer interface {
 	ReadFullSnapshot(context.Context, *QueryDocumentPayload) (*QueryDocumentPayload, error)
 	ReadFullSnapshotChunk(context.Context, *QueryDocumentPayload) (*QueryDocumentPayload, error)
 	CancelFullSnapshot(context.Context, *QueryDocumentPayload) (*QueryDocumentPayload, error)
+	// Independent, versioned monitor documents. Existing v1 responses stay unchanged.
+	Monitor(context.Context, *QueryDocumentPayload) (*QueryDocumentPayload, error)
 	mustEmbedUnimplementedTaklerQueryServer()
 }
 
@@ -964,6 +979,9 @@ func (UnimplementedTaklerQueryServer) ReadFullSnapshotChunk(context.Context, *Qu
 }
 func (UnimplementedTaklerQueryServer) CancelFullSnapshot(context.Context, *QueryDocumentPayload) (*QueryDocumentPayload, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CancelFullSnapshot not implemented")
+}
+func (UnimplementedTaklerQueryServer) Monitor(context.Context, *QueryDocumentPayload) (*QueryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Monitor not implemented")
 }
 func (UnimplementedTaklerQueryServer) mustEmbedUnimplementedTaklerQueryServer() {}
 func (UnimplementedTaklerQueryServer) testEmbeddedByValue()                     {}
@@ -1130,6 +1148,24 @@ func _TaklerQuery_CancelFullSnapshot_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TaklerQuery_Monitor_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerQueryServer).Monitor(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerQuery_Monitor_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerQueryServer).Monitor(ctx, req.(*QueryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TaklerQuery_ServiceDesc is the grpc.ServiceDesc for TaklerQuery service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1168,6 +1204,10 @@ var TaklerQuery_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CancelFullSnapshot",
 			Handler:    _TaklerQuery_CancelFullSnapshot_Handler,
+		},
+		{
+			MethodName: "Monitor",
+			Handler:    _TaklerQuery_Monitor_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
