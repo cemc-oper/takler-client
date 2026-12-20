@@ -10,13 +10,13 @@ import (
 func newRecoveryCommand() *BaseCommand {
 	var host, port string
 	command := &cobra.Command{
-		Use:   "recovery capabilities|inspect|resolve|confirm|operation",
-		Short: "Inspect or reconcile one protected recovery session",
+		Use:   "recovery capabilities|inspect|resolve|confirm|cancel|operation",
+		Short: "Reconcile a recovery session or cancel one controlled attempt",
 		Args:  cobra.ExactArgs(1),
 	}
 	command.Flags().StringVar(&host, "host", "", "takler service host")
 	command.Flags().StringVar(&port, "port", "", "takler service port")
-	flags := []string{"cursor", "session", "revision", "operation", "item", "action", "proof", "manifest", "evidence"}
+	flags := []string{"cursor", "session", "revision", "operation", "item", "action", "proof", "manifest", "evidence", "instance", "path", "generation", "attempt", "reason"}
 	for _, name := range flags {
 		command.Flags().String(name, "", "recovery "+name)
 	}

@@ -43,6 +43,22 @@ func (r *recoveryRecorder) exchange(ctx context.Context, method string, payload 
 		return nil, 400
 	}
 	switch mode {
+	case "controlled", "cancel_lost", "cancel_corrupt":
+		switch name {
+		case "capabilities":
+			return r.raw["controlled"], 200
+		case "cancel":
+			if mode == "cancel_lost" {
+				<-ctx.Done()
+				return nil, 500
+			}
+			if mode == "cancel_corrupt" {
+				return r.raw["approved"], 200
+			}
+			return r.raw["accepted"], 200
+		case "operation":
+			return r.raw["settled"], 200
+		}
 	case "old":
 		return nil, 404
 	case "denied":
@@ -110,7 +126,8 @@ func (r *recoveryRecorder) listen(t *testing.T, kind string) *TaklerServiceClien
 	return client
 }
 
-func TestRecoveryCalls(t *testing.T) {
+func recoverySamples(t *testing.T) map[string][]byte {
+	t.Helper()
 	raw, err := os.ReadFile("testdata/recovery_v1_vectors.json")
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +147,20 @@ func TestRecoveryCalls(t *testing.T) {
 			examples[c.ID] = []byte(c.Raw)
 		}
 	}
+	doc, err := DecodeRecoveryV1(examples["supported_local"], false, "supported")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc["access"] = "operator"
+	examples["controlled"], err = EncodeRecoveryV1(doc, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return examples
+}
+
+func TestRecoveryCalls(t *testing.T) {
+	examples := recoverySamples(t)
 	for _, kind := range []string{TransportHttp, TransportGrpc} {
 		t.Run(kind, func(t *testing.T) {
 			r := &recoveryRecorder{raw: examples}
@@ -157,7 +188,7 @@ func TestRecoveryCalls(t *testing.T) {
 					if !errors.As(e, &failure) || exit != failure.Code || strings.Contains(e.Error(), "private-diagnostic") {
 						t.Fatalf("%s: exit %d, %v", mode, exit, e)
 					}
-					if mode == "lost" && !strings.Contains(e.Error(), request["operation"].(string)) {
+					if (mode == "lost" || mode == "cancel_lost") && !strings.Contains(e.Error(), request["operation"].(string)) {
 						t.Fatal("lost operation ID")
 					}
 				} else if e != nil || reply == nil || int(reply.Flag()) != flag {
@@ -177,6 +208,10 @@ func TestRecoveryCalls(t *testing.T) {
 			send("confirm", "old", 0, 13, "capabilities")
 			send("confirm", "stale", 0, 33, "capabilities")
 			send("cancel", "", 0, 13, "capabilities")
+			send("cancel", "controlled", 0, 0, "capabilities", "cancel")
+			send("cancel", "cancel_corrupt", 3, 0, "capabilities", "cancel")
+			send("cancel", "cancel_lost", 4, 0, "capabilities", "cancel")
+			send("operation", "controlled", 0, 0, "capabilities", "operation")
 			send("confirm", "denied", 1, 0, "capabilities")
 			for _, mode := range []string{"oversize", "corrupt", "bad_status"} {
 				send("confirm", mode, 3, 0, "capabilities")
@@ -207,5 +242,63 @@ func TestNewRecoveryRequest(t *testing.T) {
 			t.Fatal(key)
 		}
 		delete(fields, key)
+	}
+}
+
+func TestRecoveryCancellationAndReadback(t *testing.T) {
+	raw := recoverySamples(t)
+	known, err := DecodeRecoveryV1(raw["cancel"], true, "cancel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := CancellationTarget{
+		Instance: known["instance"].(string), Path: known["path"].(string),
+		Generation: known["generation"].(string), Attempt: known["attempt"].(string),
+	}
+	req, err := NewCancellationRequest(target, "scheduled withdrawal")
+	if err != nil || req["operation"] == nil || req["operation"] == known["operation"] {
+		t.Fatal(err)
+	}
+	if _, err := NewCancellationRequest(CancellationTarget{}, "invalid"); err == nil {
+		t.Fatal("accepted empty target")
+	}
+	for _, kind := range []string{TransportGrpc, TransportHttp} {
+		t.Run(kind, func(t *testing.T) {
+			recorder := &recoveryRecorder{raw: raw, mode: "controlled"}
+			client := recorder.listen(t, kind)
+			ctx, stop := context.WithCancel(context.Background())
+			stop()
+			if _, err := client.Recovery(ctx, req); err == nil || !strings.Contains(err.Error(), req["operation"].(string)) {
+				t.Fatalf("no interrupt witness: %v", err)
+			}
+			if _, err := client.RecoveryOperation(context.Background(), "*"); err == nil {
+				t.Fatal("accepted missing operation")
+			}
+			reply, err := client.Recovery(context.Background(), known)
+			if err != nil || reply["phase"] != "accepted" || reply.TerminationConfirmed() {
+				t.Fatalf("invalid acceptance %v %v", reply, err)
+			}
+			reply, err = client.RecoveryOperation(context.Background(), known["operation"].(string))
+			if err != nil || !reply.TerminationConfirmed() {
+				t.Fatalf("missing termination %v %v", reply, err)
+			}
+			proof := reply["snapshot"]
+			reply["snapshot"] = "corrupt"
+			if reply.TerminationConfirmed() {
+				t.Fatal("invalid snapshot witness")
+			}
+			reply["snapshot"] = proof
+			for _, other := range []string{"not_started", "exited", "unknown", "accepted"} {
+				reply["backend"] = other
+				if reply.TerminationConfirmed() {
+					t.Fatal("false termination", other)
+				}
+			}
+			recorder.mu.Lock()
+			defer recorder.mu.Unlock()
+			if !slices.Equal(recorder.names, []string{"capabilities", "cancel", "capabilities", "operation"}) {
+				t.Fatal(recorder.names)
+			}
+		})
 	}
 }

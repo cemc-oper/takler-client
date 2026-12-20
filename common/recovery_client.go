@@ -47,6 +47,44 @@ func NewRecoveryRequest(name string, fields map[string]string) (RecoveryDocument
 	return req, nil
 }
 
+// CancellationTarget binds a single attempt to a service instance.
+type CancellationTarget struct {
+	Instance   string
+	Path       string
+	Generation string
+	Attempt    string
+}
+
+// NewCancellationRequest reserves a unique operation before calling Recovery.
+// Save request["operation"] to look up the result after a lost response.
+func NewCancellationRequest(target CancellationTarget, reason string) (RecoveryDocument, error) {
+	return NewRecoveryRequest("cancel", map[string]string{
+		"instance": target.Instance, "path": target.Path, "generation": target.Generation,
+		"attempt": target.Attempt, "reason": reason,
+	})
+}
+
+// RecoveryOperation reads a single stored outcome. It never retries the write.
+func (c *TaklerServiceClient) RecoveryOperation(ctx context.Context, operation string) (RecoveryDocument, error) {
+	request, err := NewRecoveryRequest("operation", map[string]string{"operation": operation})
+	if err != nil {
+		return nil, err
+	}
+	return c.Recovery(ctx, request)
+}
+
+// TerminationConfirmed distinguishes a verified cancellation from registration,
+// backend acceptance, non-start, natural completion or a natural failure.
+func (m RecoveryDocument) TerminationConfirmed() bool {
+	// A caller can also construct a document directly or modify a reply.
+	if _, err := EncodeRecoveryV1(m, false); err != nil {
+		return false
+	}
+	return m["op"] == "result" && m["kind"] == "cancel" && m["phase"] == "settled" &&
+		m["backend"] == "terminated" && m["state"] == "aborted" && m["verified"] == true &&
+		m.Flag() == 0
+}
+
 func recoveryFailure(code string, request RecoveryDocument) RecoveryDocument {
 	id, _ := request["operation"].(string)
 	return RecoveryDocument{"op": "error", "version": json.Number("1"), "flag": json.Number(fmt.Sprint(recoveryFlag(code))), "code": code, "operation": id}
@@ -126,6 +164,9 @@ func (t *HttpTransport) recoveryCall(ctx context.Context, name string, raw []byt
 }
 
 func recoveryExchange(ctx context.Context, t recoveryTransport, req RecoveryDocument, raw []byte, limits RecoveryDocument) (RecoveryDocument, error) {
+	if ctx.Err() != nil {
+		return nil, NewExitError(ExitUnreachable, "recovery request interrupted")
+	}
 	call, cancel := context.WithTimeout(ctx, DefaultSingleTimeout)
 	defer cancel()
 	answer, err := t.recoveryCall(call, req["op"].(string), raw)
@@ -178,7 +219,7 @@ func (c *TaklerServiceClient) Recovery(ctx context.Context, request RecoveryDocu
 			return e
 		}
 		if limits["op"] == "error" {
-			reply = limits
+			reply = recoveryFailure(limits["code"].(string), req)
 			return nil
 		}
 		switch {

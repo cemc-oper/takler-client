@@ -50,7 +50,7 @@ scripts).
 | `load [--flow-type json] FLOW_FILE` | load a new single Flow DefinitionDocument v1; rejects existing names; requires explicit begin |
 | `begin [FLOW_NAME]` | start the calendar (all flows when no name is given) |
 | `server-halt` / `server-resume` | halt new service execution or explicitly resume after approval |
-| `recovery` | inspect, reconcile and confirm a protected session or look up one operation |
+| `recovery` | reconcile a protected session, request cancellation or look up one operation |
 
 ## Query commands
 
@@ -143,6 +143,38 @@ retries a write, forces state or resumes automatically. An old server reports
 an unavailable transport returns 4. Use `common.NewRecoveryRequest` and
 `client.Recovery(ctx, request)` from Go. Check both the error and `reply.Flag()`.
 Run `make recovery-contract` to test the paired scheduler on Linux.
+
+### Cancel one controlled attempt
+
+Check `backend` is `local` and `operations` includes `cancel`. Take the service
+instance from the capability reply. Verify the task path, definition generation
+and attempt UUID against the current view and the original executor receipt.
+Keep a unique operation UUID. The reason must be printable and free of secrets.
+
+```bash
+takler_client recovery capabilities
+takler_client recovery cancel --instance "$INSTANCE" --path "$TASK_PATH" \
+    --generation "$GENERATION" --attempt "$ATTEMPT" --reason "withdraw forecast" \
+    --operation "$REQUEST"
+takler_client recovery operation --operation "$REQUEST"
+```
+
+A zero exit can mean registration only. Check `phase`, `backend`, `state`,
+`verified` and `code`. A response of `accepted` leaves the original job and its
+reservation in place until the executor proves the whole group has exited.
+For `unknown` or a transport error, query the original ID. A verified `settled`
+result can report `terminated`, `not_started` or a natural `exited` outcome.
+A rejection or conflicting evidence requires a separate check of the original
+execution. Closing a monitor or cancelling the local Go context sends no job
+cancellation and cannot withdraw a request already delivered.
+
+In Go, construct `common.NewCancellationRequest(target, reason)` with a
+`common.CancellationTarget` and retain `request["operation"].(string)` before
+calling `client.Recovery(ctx, request)`. Read the saved result using
+`client.RecoveryOperation(ctx, id)` with a fresh context. After checking the
+error and business flag, `reply.TerminationConfirmed()` identifies a verified
+termination. The controlled executor requires the original Linux process
+handle. Orvix and arbitrary wrappers do not provide this capability.
 
 ## Continuous public monitoring
 
@@ -249,10 +281,10 @@ recognizes direct `orvix submit`, not arbitrary shell wrappers.
 Submission command limits are 128 pending/16 running per event loop, with 60-second
 queue and command deadlines; these are not external job runtime limits (a directly
 executed local script is itself the command). A timeout is not proof of external
-termination. Checkpoint is the sole recovery source: no WAL or persistent request
-deduplication, no automatic write retries, and changes after the last saved snapshot
-can be lost. `server-status` reports the saved snapshot time, not durability of
-every acknowledged write.
+termination. The checkpoint holds the saved tree. Recovery operations have a
+separate private record for identity checks and duplicate suppression. Ordinary
+writes have no WAL or automatic retries. Changes after the last saved snapshot
+can be lost. `server-status` reports the saved snapshot time.
 
 The existing standard-tree checkpoint archives passed save-content and six offline
 restore/fallback checks, including halted state and 100101-node equality. The mixed

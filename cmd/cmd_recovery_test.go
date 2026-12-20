@@ -56,6 +56,11 @@ func TestRecoveryCommand(t *testing.T) {
 	run(1, "stale_revision", "inspect", "--cursor", "c1")
 	run(1, "", "resolve", "--item", "*")
 	run(1, "", "unknown")
+	id := "00000000-0000-0000-0000-00abcdef0137"
+	target := []string{"cancel", "--instance", id, "--generation", id, "--attempt", id, "--operation", id, "--reason", "withdraw"}
+	run(1, "unsupported_backend", append(target, "--path", "/f/a")...)
+	run(1, "", append(target, "--path", "/f/*")...)
+	run(1, "", target...)
 	run(3, "", "operation", "--operation", "00000000-0000-0000-0000-00abcdef0137")
 	srv.Close()
 	run(4, "", "capabilities")

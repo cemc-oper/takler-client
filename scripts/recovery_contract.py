@@ -14,14 +14,75 @@ from tests.unit.server.recovery.test_service import (
     resolve,
     confirm,
     check_audit,
+    cancel_fields,
+    operation_stage,
+    wait_until,
 )
+from takler.server.recovery.cancellation import Target
+from takler.server.recovery.local import manage
 
 
-async def run(binary, lab, transport):
+async def cancellation(lab, client, invoke, request, verdict):
+    fields = cancel_fields(lab)
+    caps = await request("capabilities")
+    assert caps["backend"] == "local" and "cancel" in caps["operations"]
+    assert await invoke("recovery", "cancel", "--path", "/*", expected=1) is None
+    token = fields.pop("operation")
+    lab.spawn(managed=True)
+    lab.a.init(lab.job)
+    lab.add("intent", "accepted", "started")
+    lab.publish(fenced=False)
+    refused = await request("cancel", expected=1, operation=token, **fields)
+    assert refused["code"] == "unsupported_backend"
+    target = Target("/f/a", lab.gen, lab.attempt)
+    with manage(lab.config.recovery, target, lab.ticket, lab.process) as job:
+        initial = await request("cancel", **fields)
+        assert initial["phase"] == "registered" and not initial["verified"]
+        key = initial["operation"]
+        await wait_until(job.request)
+        assert job.request().operation == key
+        unknown = await request("operation", operation=key)
+        assert unknown["backend"] == "unknown" and not unknown["verified"]
+        job.reply(job.request(), verdict)
+        expected = int(verdict == "rejected")
+        python = await operation_stage(client, key, verdict)
+        go = await request("operation", expected=expected, operation=key)
+        assert go == python.model_dump() and go["state"] == "active"
+        assert go["backend"] == verdict and not go["verified"]
+        assert lab.process.poll() is None and lab.limit.value == 1
+        assert await request("cancel", expected=expected, operation=key, **fields) == go
+        conflict = await request(
+            "cancel", expected=1, operation=key, **dict(fields, reason="changed")
+        )
+        assert conflict["code"] == "operation_conflict"
+        assert len(list(lab.manager.cancellations.backend.root.glob("*.request"))) == 1
+        if verdict == "accepted":
+            job.terminate(job.request())
+            lab.process.wait(timeout=5)
+            lab.add(job.exited())
+            lab.publish(fenced=False)
+            final = await operation_stage(client, key, "settled")
+            assert (
+                final.verified and final.backend == "terminated" and not lab.limit.value
+            )
+            assert await request("operation", operation=key) == final.model_dump()
+        else:
+            lab.a.complete()
+            lab.end()
+            assert job.exited() == "completed" and not lab.limit.value
+    check_audit(lab)
+
+
+async def run(binary, lab, transport, verdict=None):
     try:
-        async with listening(lab, transport) as client:
-            lab.add("intent", "not_started")
-            lab.publish()
+        if verdict:
+            lab.enable_cancellation()
+        async with listening(
+            lab,
+            transport,
+            state="submitted" if verdict else "unknown",
+            live=bool(verdict),
+        ) as client:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TAKLER_")}
             env.update(
                 TAKLER_HOST="127.0.0.1",
@@ -77,6 +138,12 @@ async def run(binary, lab, transport):
                 ), calls
                 return reply
 
+            if verdict:
+                await cancellation(lab, client, invoke, request, verdict)
+                print(transport, verdict, "cancellation contract passed")
+                return
+            lab.add("intent", "not_started")
+            lab.publish()
             assert (await request("capabilities"))["access"] == "operator"
             assert (
                 await invoke("recovery", "inspect", expected=1, authorized=False)
@@ -120,5 +187,6 @@ async def run(binary, lab, transport):
 
 if __name__ == "__main__":
     for kind in ("grpc", "http"):
-        with TemporaryDirectory() as private:
-            asyncio.run(run(sys.argv[1], Fixture(Path(private)), kind))
+        for answer in (None, "accepted", "rejected"):
+            with TemporaryDirectory() as private:
+                asyncio.run(run(sys.argv[1], Fixture(Path(private)), kind, answer))
