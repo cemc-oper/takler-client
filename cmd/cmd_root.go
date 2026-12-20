@@ -58,6 +58,7 @@ func (b *commandsBuilder) addAll() *commandsBuilder {
 		newServerStatusCommand(),
 		newServerHaltCommand(),
 		newServerResumeCommand(),
+		newRecoveryCommand(),
 	)
 	return b
 }

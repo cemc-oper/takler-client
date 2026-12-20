@@ -20,7 +20,7 @@ func newServerStateCommand(operation string) *serverStateCommand {
 	help := map[string]string{
 		"server-status": "[query] show service state and checkpoint recovery summary",
 		"server-halt":   "[control] halt new server execution",
-		"server-resume": "[control] remove manual and recovery halt causes",
+		"server-resume": "[control] resume after operator approval and a fresh recovery check",
 	}
 	c.cmd = &cobra.Command{
 		Use:   operation,

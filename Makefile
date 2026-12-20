@@ -99,3 +99,7 @@ query-b-contract: all
 .PHONY: monitor-contract
 monitor-contract: wire-check
 	TAKLER_REPO="$${TAKLER_REPO:-../takler}" bash scripts/monitor_contract.sh
+
+.PHONY: recovery-contract
+recovery-contract: all wire-check
+	cd "$${TAKLER_REPO:-../takler}" && uv run --locked --all-groups --extra http python -B "$(CURDIR)/scripts/recovery_contract.py" "$(BIN_PATH)/takler_client"

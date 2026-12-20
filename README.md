@@ -49,7 +49,8 @@ scripts).
 | `free-dep [--dep-type all\|time\|trigger] PATH...` | release dependencies |
 | `load [--flow-type json] FLOW_FILE` | load a new single Flow DefinitionDocument v1; rejects existing names; requires explicit begin |
 | `begin [FLOW_NAME]` | start the calendar (all flows when no name is given) |
-| `server-halt` / `server-resume` | halt new service execution / resume after manual checks; distinct from node `suspend` / `resume` |
+| `server-halt` / `server-resume` | halt new service execution or explicitly resume after approval |
+| `recovery` | inspect, reconcile and confirm a protected session or look up one operation |
 
 ## Query commands
 
@@ -98,14 +99,50 @@ Snapshots contain public data and file references, never checkpoint secrets or
 file contents, and cannot be used for recovery.
 
 `server-halt` blocks both automatic work and manual `run --force`. Restored
-services start halted; inspect `server-status` and `show`, reconcile external
-jobs, then use `server-resume`. A successful control response describes an
-in-memory change; the next checkpoint may not have been written yet.
+services start halted. Check `server-status` and `show`, then reconcile the
+independent submission history and confirm the current inventory. An early
+`server-resume` returns flag 33 and retains the recovery hold. Ordinary control
+responses describe an in-memory change that may still need a checkpoint.
 The service keeps deployment settings separately from its checkpointed
 running/halted state; restoring a checkpoint does not replace the current
 server address.
 
 Run `takler_client <command> --help` for the full option list of a command.
+
+## Recovery operations
+
+Use an authenticated operator with a trusted receipt source configured on the
+server. Keep all other submitters fenced. The same commands work over gRPC and
+HTTP. Use TLS for remote connections.
+
+```bash
+takler_client recovery capabilities
+takler_client recovery inspect
+takler_client recovery inspect --cursor "$NEXT_CURSOR"
+takler_client recovery resolve --session "$SESSION" --revision "$REVISION" \
+    --item "$ITEM" --action "$ACTION" --proof "$PROOF" --operation "$REQUEST"
+takler_client recovery operation --operation "$REQUEST"
+takler_client recovery inspect
+takler_client recovery confirm --session "$SESSION" --revision "$REVISION" \
+    --manifest "$MANIFEST" --evidence "$EVIDENCE" --operation "$APPROVAL"
+takler_client recovery inspect
+takler_client server-resume
+```
+
+Read each page until `next_cursor` is empty. Verify the same session, revision,
+offsets, scope and complete coverage. Resolve only a verified difference using
+its item, advertised action and evidence as proof. Read the inventory again
+after each change. Confirm only when `unresolved` is zero, using the current
+top-level manifest and evidence. Check `approved` before explicitly resuming.
+Changing identity, receipts or relevant state requires a fresh inspection.
+
+Give each write a fresh UUID or let the client create one before sending. Keep
+the original ID and use `operation` after a lost reply. The command never
+retries a write, forces state or resumes automatically. An old server reports
+`unsupported`. A refusal returns exit 1, an unusable response returns 3, and
+an unavailable transport returns 4. Use `common.NewRecoveryRequest` and
+`client.Recovery(ctx, request)` from Go. Check both the error and `reply.Flag()`.
+Run `make recovery-contract` to test the paired scheduler on Linux.
 
 ## Continuous public monitoring
 
@@ -202,7 +239,8 @@ For `submitted; submission unknown`, inspect runtime and artifact details with
 `show --scope /flow/task --show-all` and reconcile the current attempt with the
 external scheduler. The attempt and limit reservation remain protected across
 checkpoint recovery. Requeue, forced run and server resume do not clear this
-isolation. Only after evidence of non-submission or termination may an operator
+isolation. During a recovery hold use `recovery resolve`. Outside recovery,
+only after evidence of non-submission or termination may an operator
 use single-task `force aborted /flow/task --recursive=false` (or confirmed
 `complete`); this does not cancel an external job. Never force a known running job
 terminal just to release capacity. Current automatic unknown-submit handling
