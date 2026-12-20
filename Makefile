@@ -74,6 +74,8 @@ replace-contract: all
 	TAKLER_REPO="$${TAKLER_REPO:-../takler}" bash ./scripts/replace_contract.sh
 
 wire-check:
+	cmp common/recovery_v1_schema.json "$${TAKLER_REPO:-../takler}/src/takler/protocol/recovery_v1_schema.json"
+	cmp common/testdata/recovery_v1_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/recovery_v1_vectors.json"
 	cmp common/wire_schema.json "$${TAKLER_REPO:-../takler}/src/takler/protocol/wire_schema.json"
 	cmp common/testdata/http_vectors.json "$${TAKLER_REPO:-../takler}/tests/protocol/fixtures/http_vectors.json"
 	cmp common/query_v1_schema.json "$${TAKLER_REPO:-../takler}/src/takler/protocol/query_v1_schema.json"

@@ -1213,3 +1213,295 @@ var TaklerQuery_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "takler_protocol/takler.proto",
 }
+
+const (
+	TaklerRecovery_GetCapabilities_FullMethodName = "/takler_protocol.TaklerRecovery/GetCapabilities"
+	TaklerRecovery_Inspect_FullMethodName         = "/takler_protocol.TaklerRecovery/Inspect"
+	TaklerRecovery_Resolve_FullMethodName         = "/takler_protocol.TaklerRecovery/Resolve"
+	TaklerRecovery_Confirm_FullMethodName         = "/takler_protocol.TaklerRecovery/Confirm"
+	TaklerRecovery_Cancel_FullMethodName          = "/takler_protocol.TaklerRecovery/Cancel"
+	TaklerRecovery_GetOperation_FullMethodName    = "/takler_protocol.TaklerRecovery/GetOperation"
+)
+
+// TaklerRecoveryClient is the client API for TaklerRecovery service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+type TaklerRecoveryClient interface {
+	GetCapabilities(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error)
+	Inspect(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error)
+	Resolve(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error)
+	Confirm(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error)
+	Cancel(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error)
+	GetOperation(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error)
+}
+
+type taklerRecoveryClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewTaklerRecoveryClient(cc grpc.ClientConnInterface) TaklerRecoveryClient {
+	return &taklerRecoveryClient{cc}
+}
+
+func (c *taklerRecoveryClient) GetCapabilities(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoveryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerRecovery_GetCapabilities_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taklerRecoveryClient) Inspect(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoveryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerRecovery_Inspect_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taklerRecoveryClient) Resolve(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoveryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerRecovery_Resolve_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taklerRecoveryClient) Confirm(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoveryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerRecovery_Confirm_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taklerRecoveryClient) Cancel(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoveryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerRecovery_Cancel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *taklerRecoveryClient) GetOperation(ctx context.Context, in *RecoveryDocumentPayload, opts ...grpc.CallOption) (*RecoveryDocumentPayload, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecoveryDocumentPayload)
+	err := c.cc.Invoke(ctx, TaklerRecovery_GetOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// TaklerRecoveryServer is the server API for TaklerRecovery service.
+// All implementations must embed UnimplementedTaklerRecoveryServer
+// for forward compatibility.
+type TaklerRecoveryServer interface {
+	GetCapabilities(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error)
+	Inspect(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error)
+	Resolve(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error)
+	Confirm(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error)
+	Cancel(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error)
+	GetOperation(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error)
+	mustEmbedUnimplementedTaklerRecoveryServer()
+}
+
+// UnimplementedTaklerRecoveryServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedTaklerRecoveryServer struct{}
+
+func (UnimplementedTaklerRecoveryServer) GetCapabilities(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetCapabilities not implemented")
+}
+func (UnimplementedTaklerRecoveryServer) Inspect(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Inspect not implemented")
+}
+func (UnimplementedTaklerRecoveryServer) Resolve(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Resolve not implemented")
+}
+func (UnimplementedTaklerRecoveryServer) Confirm(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Confirm not implemented")
+}
+func (UnimplementedTaklerRecoveryServer) Cancel(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Cancel not implemented")
+}
+func (UnimplementedTaklerRecoveryServer) GetOperation(context.Context, *RecoveryDocumentPayload) (*RecoveryDocumentPayload, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetOperation not implemented")
+}
+func (UnimplementedTaklerRecoveryServer) mustEmbedUnimplementedTaklerRecoveryServer() {}
+func (UnimplementedTaklerRecoveryServer) testEmbeddedByValue()                        {}
+
+// UnsafeTaklerRecoveryServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to TaklerRecoveryServer will
+// result in compilation errors.
+type UnsafeTaklerRecoveryServer interface {
+	mustEmbedUnimplementedTaklerRecoveryServer()
+}
+
+func RegisterTaklerRecoveryServer(s grpc.ServiceRegistrar, srv TaklerRecoveryServer) {
+	// If the following call pancis, it indicates UnimplementedTaklerRecoveryServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&TaklerRecovery_ServiceDesc, srv)
+}
+
+func _TaklerRecovery_GetCapabilities_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoveryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerRecoveryServer).GetCapabilities(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerRecovery_GetCapabilities_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerRecoveryServer).GetCapabilities(ctx, req.(*RecoveryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaklerRecovery_Inspect_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoveryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerRecoveryServer).Inspect(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerRecovery_Inspect_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerRecoveryServer).Inspect(ctx, req.(*RecoveryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaklerRecovery_Resolve_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoveryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerRecoveryServer).Resolve(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerRecovery_Resolve_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerRecoveryServer).Resolve(ctx, req.(*RecoveryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaklerRecovery_Confirm_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoveryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerRecoveryServer).Confirm(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerRecovery_Confirm_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerRecoveryServer).Confirm(ctx, req.(*RecoveryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaklerRecovery_Cancel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoveryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerRecoveryServer).Cancel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerRecovery_Cancel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerRecoveryServer).Cancel(ctx, req.(*RecoveryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TaklerRecovery_GetOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecoveryDocumentPayload)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TaklerRecoveryServer).GetOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TaklerRecovery_GetOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TaklerRecoveryServer).GetOperation(ctx, req.(*RecoveryDocumentPayload))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// TaklerRecovery_ServiceDesc is the grpc.ServiceDesc for TaklerRecovery service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var TaklerRecovery_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "takler_protocol.TaklerRecovery",
+	HandlerType: (*TaklerRecoveryServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "GetCapabilities",
+			Handler:    _TaklerRecovery_GetCapabilities_Handler,
+		},
+		{
+			MethodName: "Inspect",
+			Handler:    _TaklerRecovery_Inspect_Handler,
+		},
+		{
+			MethodName: "Resolve",
+			Handler:    _TaklerRecovery_Resolve_Handler,
+		},
+		{
+			MethodName: "Confirm",
+			Handler:    _TaklerRecovery_Confirm_Handler,
+		},
+		{
+			MethodName: "Cancel",
+			Handler:    _TaklerRecovery_Cancel_Handler,
+		},
+		{
+			MethodName: "GetOperation",
+			Handler:    _TaklerRecovery_GetOperation_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "takler_protocol/takler.proto",
+}
