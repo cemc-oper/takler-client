@@ -31,16 +31,28 @@ if ! grep -q 'differs from takler-client' "$work_dir/proto.log"; then
     exit 1
 fi
 
-cp "$takler_repo/src/takler/protocol/wire_schema.json" "$work_dir/takler/src/takler/protocol/wire_schema.json"
-cp "$takler_repo/tests/protocol/fixtures/http_vectors.json" "$work_dir/takler/tests/protocol/fixtures/http_vectors.json"
-printf '\n' >> "$work_dir/takler/src/takler/protocol/wire_schema.json"
-if TAKLER_REPO="$work_dir/takler" make -C "$client_repo" wire-check > "$work_dir/wire.log" 2>&1; then
-    echo "wire drift gate accepted a mismatched peer" >&2
-    exit 1
-fi
-if ! grep -q 'wire_schema.json' "$work_dir/wire.log"; then
-    cat "$work_dir/wire.log" >&2
-    echo "wire gate failed for a reason other than peer drift" >&2
-    exit 1
-fi
+# Start with a complete, matching peer. A missing input must not count as drift.
+peer="$work_dir/takler"
+cp "$takler_repo/src/takler/protocol/"*.json "$peer/src/takler/protocol/"
+cp "$takler_repo/tests/protocol/fixtures/"*.json "$peer/tests/protocol/fixtures/"
+wire_check() {
+    LC_ALL=C TAKLER_REPO="$peer" make -s -C "$client_repo" wire-check
+}
+wire_check
+for file in "$peer/src/takler/protocol/"*.json "$peer/tests/protocol/fixtures/"*.json; do
+    mv "$file" "$work_dir/original"
+    printf '!\n' > "$file"
+    if wire_check > "$work_dir/wire.log" 2>&1; then
+        echo "wire drift gate accepted a mismatch in $file" >&2
+        exit 1
+    fi
+    if ! grep -Fq -- "$file differ" "$work_dir/wire.log"; then
+        cat "$work_dir/wire.log" >&2
+        echo "wire gate failed for a reason other than drift in $file" >&2
+        exit 1
+    fi
+    mv "$work_dir/original" "$file"
+    echo "Rejected peer drift in $(basename "$file")"
+done
+wire_check
 echo "Python proto, Go proto and wire drift negative checks: OK"

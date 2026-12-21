@@ -1,11 +1,13 @@
 """Exercise the Go binary against the paired scheduler and its real private fixtures."""
 
 import asyncio
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path.cwd()))
 from tests.unit.server.recovery.conftest import Fixture
@@ -73,6 +75,51 @@ async def cancellation(lab, client, invoke, request, verdict):
     check_audit(lab)
 
 
+async def delayed_save(lab, invoke, request, fields):
+    """Hold one real save across the CLI deadline, then look up the original ID."""
+    original = lab.manager.publish_reconciled
+    release = asyncio.Event()
+    previous = lab.path.read_bytes()
+    saves = 0
+
+    async def defer():
+        nonlocal saves
+        saves += 1
+        await asyncio.wait_for(release.wait(), 30)
+        return await original()
+
+    before = len(lab.records)
+    operation = fields["operation"]
+    args = [arg for k, v in fields.items() for arg in ("--" + k, v)]
+    with patch.object(lab.manager, "publish_reconciled", defer):
+        try:
+            started = asyncio.get_running_loop().time()
+            failure = await invoke("recovery", "resolve", *args, expected=4)
+            elapsed = asyncio.get_running_loop().time() - started
+            assert elapsed >= 9 and f"operation={operation}".encode() in failure
+            pending = await request("operation", expected=1, operation=operation)
+            assert pending["flag"] == 33 and pending["code"] == "pending"
+            assert pending["operation"] == operation and pending["phase"] == "pending"
+            assert not pending["verified"] and not pending["snapshot"]
+            assert saves == 1 and lab.path.read_bytes() == previous
+            assert lab.server.bunch.recovery_held
+        finally:
+            release.set()
+            await lab.server.recovery.drain()
+    result = await request("operation", operation=operation)
+    records = [r.command for r in lab.records[before:] if r.event == "recovery"]
+    assert records.count("resolve") == 1 and saves == 1, records
+    assert records.count("capabilities") == 3 and records.count("operation") == 2, (
+        records
+    )
+    assert result["operation"] == operation and result["phase"] == "resolved"
+    published = lab.path.read_bytes()
+    assert published != previous and sha256(published).hexdigest() == result["snapshot"]
+    assert lab.server.bunch.recovery_held
+    print(f"Timeout after {elapsed:.3f}s, one resolve, one save, pending then resolved")
+    return result
+
+
 async def run(binary, lab, transport, verdict=None):
     try:
         if verdict:
@@ -122,6 +169,9 @@ async def run(binary, lab, transport, verdict=None):
                     err,
                 )
                 assert bool(err) == bool(expected)
+                if expected == 4:
+                    assert not out
+                    return err
                 return json.loads(out) if out else None
 
             async def request(name, expected=0, **fields):
@@ -159,7 +209,7 @@ async def run(binary, lab, transport, verdict=None):
                 await invoke("recovery", "resolve", "--item", "*", expected=1) is None
             )
             assert index == len(lab.records)
-            result = await request("resolve", **args)
+            result = await delayed_save(lab, invoke, request, args)
             assert result["verified"] and result["state"] == "aborted"
             assert await request("operation", operation=args["operation"]) == result
             assert await request("resolve", **args) == result
@@ -180,12 +230,16 @@ async def run(binary, lab, transport, verdict=None):
             assert (await invoke("server-status"))["status"] == "running"
             assert (await request("inspect", expected=1))["code"] == "not_recovering"
             check_audit(lab)
-            print(transport, "recovery contract passed")
+            print(
+                transport, "recovery contract passed, refusal 1, timeout 4, success 0"
+            )
     finally:
         lab.close()
 
 
 if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Contract checks require assertions")
     for kind in ("grpc", "http"):
         for answer in (None, "accepted", "rejected"):
             with TemporaryDirectory() as private:

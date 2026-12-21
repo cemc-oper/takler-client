@@ -142,7 +142,40 @@ retries a write, forces state or resumes automatically. An old server reports
 `unsupported`. A refusal returns exit 1, an unusable response returns 3, and
 an unavailable transport returns 4. Use `common.NewRecoveryRequest` and
 `client.Recovery(ctx, request)` from Go. Check both the error and `reply.Flag()`.
-Run `make recovery-contract` to test the paired scheduler on Linux.
+
+The CLI checks capabilities before sending a recovery command. Each exchange
+has its own ten-second deadline. If a write exits with code 4, use the
+operation ID in stderr or your request log to check its outcome. While the
+lookup reports `pending` (flag 33, exit 1), keep submission paused and
+query the same ID again. Read the JSON response even on exit 1.
+If the server has no record of the operation, check the independent executor
+history before deciding what to do. A timeout leaves the outcome uncertain.
+
+### Verify an installed client
+
+Run from the Go checkout with the paired Python checkout alongside it on
+Linux. Install into a new private prefix and run both transports against
+disposable loopback services.
+
+```bash
+umask 077
+prefix=$(mktemp -d)
+make
+install -m 700 bin/takler_client "$prefix/takler_client"
+cmp bin/takler_client "$prefix/takler_client"
+"$prefix/takler_client" --version
+contract="$PWD/scripts/recovery_contract.py"
+(
+    cd ../takler
+    uv run --locked --all-groups --extra http python -B "$contract" "$prefix/takler_client"
+)
+```
+
+The probe checks a refusal (exit 1), a delayed save (exit 4), lookups by the
+original ID while pending (exit 1) and after publication (exit 0), and
+accepted and rejected cancellation. It verifies a single resolve and save,
+checks the published file against the returned digest and confirms that
+submission remains paused. Use `make recovery-contract` to check the build tree.
 
 ### Cancel one controlled attempt
 
